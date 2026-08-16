@@ -28,6 +28,26 @@
     </section>
 
     <section class="card">
+      <h2>Local AI model <span class="badge-advanced">advanced</span></h2>
+      <p class="muted">
+        By default, detection runs entirely on the phrase/rhythm heuristic above — it's fast
+        but has a real accuracy ceiling. You can optionally add a real local classifier model
+        (runs fully on-device, nothing is uploaded) for meaningfully better accuracy. It's not
+        bundled by default because it's ~100MB+; see
+        <code>model/README.md</code> in the extension folder for setup steps.
+      </p>
+      <div class="row">
+        <span class="row-label">Model status</span>
+        <span class="value-pill" id="model-status">Checking…</span>
+      </div>
+      <label class="row toggle-row" style="margin-top:12px">
+        <span class="row-label">Use local model when available</span>
+        <input type="checkbox" id="use-local-model" />
+      </label>
+      <p class="muted" id="model-status-detail" style="margin-top:10px"></p>
+    </section>
+
+    <section class="card">
       <h2>Detection sensitivity</h2>
       <p class="muted">
         This is a heuristic estimate based on common patterns in AI-generated writing
@@ -115,6 +135,7 @@
   <div class="toast" id="toast">Saved</div>
 
   <script src="../shared/constants.js"></script>
+  <script src="../shared/model-client.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

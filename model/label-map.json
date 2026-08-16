@@ -1,0 +1,5 @@
+{
+  "_comment": "After you place a model in model/weights/detector/, open its config.json and check the id2label mapping. Set aiLabel/humanLabel below to match exactly (case-sensitive). See model/README.md.",
+  "aiLabel": "LABEL_1",
+  "humanLabel": "LABEL_0"
+}

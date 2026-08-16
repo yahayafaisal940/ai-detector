@@ -1,0 +1,5 @@
+@huggingface/transformers 4.2.0 (Apache-2.0) - dist/transformers.web.min.js
+onnxruntime-web 1.26.0-dev.20260416-b7804b056c (MIT) - ort-wasm-simd-threaded.wasm/.mjs
+  (single WASM variant only; no WebGPU/JSEP, no JSPI, no asyncify build vendored,
+  to keep the base scaffold size down. WebGPU acceleration is a possible future
+  enhancement - see ../../model/README.md.)

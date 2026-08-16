@@ -45,6 +45,39 @@ async function init() {
   await syncPdfRedirectRule(settings);
 }
 
+// --- Local AI-model scoring (optional, off unless the user drops model
+// weights into model/weights/detector/ and enables it in Settings). The
+// offscreen document is where ONNX Runtime Web actually runs (service
+// workers have no DOM/WebAssembly-hosting window), and it's created lazily
+// on first use rather than on every browser startup.
+const OFFSCREEN_URL = "offscreen/offscreen.html";
+let offscreenReadyPromise = null;
+
+async function ensureOffscreenDocument() {
+  if (offscreenReadyPromise) return offscreenReadyPromise;
+
+  offscreenReadyPromise = (async () => {
+    const existing = await chrome.runtime.getContexts({
+      contextTypes: ["OFFSCREEN_DOCUMENT"],
+      documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)],
+    });
+    if (existing.length > 0) return;
+
+    await chrome.offscreen.createDocument({
+      url: OFFSCREEN_URL,
+      reasons: ["WORKERS"],
+      justification: "Runs the optional local AI-text-detection model via ONNX Runtime Web/WASM, which needs a DOM/window context that the service worker doesn't have.",
+    });
+  })();
+
+  return offscreenReadyPromise;
+}
+
+async function relayToOffscreen(message) {
+  await ensureOffscreenDocument();
+  return chrome.runtime.sendMessage({ target: "offscreen", ...message });
+}
+
 chrome.runtime.onInstalled.addListener(init);
 chrome.runtime.onStartup.addListener(init);
 
@@ -75,6 +108,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   } else if (msg && msg.type === "AI_DETECTOR_SAVE_SETTINGS") {
     saveSettings(msg.settings).then(sendResponse);
+    return true;
+  } else if (msg && !msg.target && (msg.type === "AI_MODEL_STATUS" || msg.type === "AI_MODEL_SCORE")) {
+    // Requests from content scripts / extension pages. The `!msg.target`
+    // guard is deliberate: relayToOffscreen() below sends a message with
+    // target: "offscreen" via the same chrome.runtime.sendMessage broadcast
+    // channel, which this same listener would otherwise also match,
+    // relaying it again forever. Only un-targeted requests get relayed.
+    relayToOffscreen(msg)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: String((err && err.message) || err) }));
     return true;
   }
   return false;

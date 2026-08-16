@@ -356,34 +356,91 @@ function highlightTextLayer(textLayerDiv, wrapper) {
   for (const { para, result } of scored) {
     state.stats.totalParagraphs++;
     const finalScore = Math.min(1, result.score + uniformityBonus);
+    const uniformityNote = uniformityBonus > 0.02 ? "Document paragraph-length consistency" : "";
     if (finalScore < state.threshold) continue;
 
     state.stats.flaggedParagraphs++;
-
-    const bg = hexToRgba(state.settings.highlightColor, 0.32);
-    for (const line of para.lines) {
-      for (const item of line.items) {
-        item.span.classList.add("ai-detector-pdf-highlight");
-        item.span.style.setProperty("--ai-hl-bg", bg);
-      }
-    }
-
-    const pct = Math.round(finalScore * 100);
-    const reasonText = result.reasons.map((r) => r.label).join(", ");
-    const uniformityNote = uniformityBonus > 0.02 ? "Document paragraph-length consistency" : "";
-    const allReasons = [reasonText, uniformityNote].filter(Boolean).join(", ");
-    const firstItem = para.lines[0].items[0];
-    firstItem.span.title = `Likely AI-written (heuristic estimate, ${pct}%)` + (allReasons ? `\nSignals: ${allReasons}` : "");
-
-    const badge = document.createElement("div");
-    badge.className = "pdf-page-badge";
-    badge.textContent = `AI ${pct}%`;
-    badge.style.top = `${Math.max(0, para.top - 14)}px`;
-    badge.style.left = `${Math.max(0, para.left)}px`;
-    wrapper.appendChild(badge);
+    applyParagraphHighlight(para, result, finalScore, wrapper, false, uniformityNote);
   }
 
   updateStatsDisplay();
+  if (state.settings.useLocalModel) refineWithModel(wrapper, scored);
+}
+
+function applyParagraphHighlight(para, result, finalScore, wrapper, modelBacked, extraNote) {
+  const bg = hexToRgba(state.settings.highlightColor, 0.32);
+  for (const line of para.lines) {
+    for (const item of line.items) {
+      item.span.classList.add("ai-detector-pdf-highlight");
+      item.span.style.setProperty("--ai-hl-bg", bg);
+    }
+  }
+
+  const pct = Math.round(finalScore * 100);
+  const reasonText = result.reasons.map((r) => r.label).join(", ");
+  const allReasons = [reasonText, extraNote].filter(Boolean).join(", ");
+  const label = modelBacked ? "local model" : "heuristic estimate";
+  const firstItem = para.lines[0].items[0];
+  firstItem.span.title = `Likely AI-written (${label}, ${pct}%)` + (allReasons ? `\nSignals: ${allReasons}` : "");
+
+  if (!para.badgeEl) {
+    para.badgeEl = document.createElement("div");
+    para.badgeEl.className = "pdf-page-badge";
+    para.badgeEl.style.top = `${Math.max(0, para.top - 14)}px`;
+    para.badgeEl.style.left = `${Math.max(0, para.left)}px`;
+    wrapper.appendChild(para.badgeEl);
+  }
+  para.badgeEl.textContent = `AI ${pct}%`;
+  para.flagged = true;
+}
+
+function removeParagraphHighlight(para) {
+  for (const line of para.lines) {
+    for (const item of line.items) {
+      item.span.classList.remove("ai-detector-pdf-highlight");
+    }
+  }
+  if (para.badgeEl) {
+    para.badgeEl.remove();
+    para.badgeEl = null;
+  }
+  para.flagged = false;
+}
+
+// Best-effort second pass: re-score each paragraph with the local ML model
+// (if enabled and actually loaded) and correct the heuristic-only verdict.
+// Runs after the page is already rendered and interactive.
+async function refineWithModel(wrapper, scored) {
+  const client = self.AIDetectorModelClient;
+  if (!client || scored.length === 0) return;
+
+  const status = await client.checkStatus();
+  if (status.status !== "ready") return;
+
+  let changed = false;
+  for (const { para, result } of scored) {
+    const modelScore = await client.scoreWithModel(
+      para.lines.map((l) => l.items.map((i) => i.text).join(" ")).join(" ")
+    );
+    if (modelScore === null) continue;
+
+    const blended = client.blend(result.score, modelScore);
+    const shouldFlag = blended >= state.threshold;
+
+    if (shouldFlag) {
+      const wasFlagged = !!para.flagged;
+      applyParagraphHighlight(para, result, blended, wrapper, true);
+      if (!wasFlagged) {
+        state.stats.flaggedParagraphs++;
+        changed = true;
+      }
+    } else if (para.flagged) {
+      removeParagraphHighlight(para);
+      state.stats.flaggedParagraphs--;
+      changed = true;
+    }
+  }
+  if (changed) updateStatsDisplay();
 }
 
 function drawWatermark(ctx, width, height) {

@@ -31,6 +31,12 @@
 
     // Sites to never scan (hostnames, e.g. "mail.google.com")
     siteExcludeList: [],
+
+    // Optional local ML classifier (off by default: it does nothing unless
+    // model weights have been placed in model/weights/detector/ — see
+    // model/README.md). When on and the model is available, its score is
+    // blended with the heuristic score rather than fully replacing it.
+    useLocalModel: false,
   };
 
   function clampSensitivity(value) {

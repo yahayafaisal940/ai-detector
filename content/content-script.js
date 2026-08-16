@@ -39,7 +39,7 @@
     return el.textContent.replace(/\s+/g, " ").trim();
   }
 
-  function applyHighlight(el, result) {
+  function applyHighlight(el, result, modelBacked) {
     if (getComputedStyle(el).position === "static") {
       el.style.position = "relative";
       el.dataset.aiDetectorRepositioned = "1";
@@ -49,16 +49,38 @@
     el.style.setProperty("--ai-detector-bg", hexToRgba(settings.highlightColor, 0.14));
     el.style.setProperty("--ai-detector-bg-hover", hexToRgba(settings.highlightColor, 0.24));
 
+    setBadge(el, result, modelBacked);
+  }
+
+  function setBadge(el, result, modelBacked) {
     const pct = Math.round(result.score * 100);
     const reasonText = result.reasons.map((r) => r.label).join(", ");
-    if (!el.title) {
-      el.title = `Likely AI-written (heuristic estimate, ${pct}%)` + (reasonText ? `\nSignals: ${reasonText}` : "");
+    const label = modelBacked ? "local model" : "heuristic estimate";
+
+    // Only ever touch el.title if it was empty to begin with, or if we're
+    // the ones who set it (so a re-score can update our own tooltip text
+    // without clobbering a legitimate title the page already had).
+    if (!el.title || el.dataset.aiDetectorOwnTitle) {
+      el.title = `Likely AI-written (${label}, ${pct}%)` + (reasonText ? `\nSignals: ${reasonText}` : "");
+      el.dataset.aiDetectorOwnTitle = "1";
     }
 
-    const badge = document.createElement("span");
-    badge.className = "ai-detector-badge";
+    let badge = el.querySelector(":scope > .ai-detector-badge");
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "ai-detector-badge";
+      el.appendChild(badge);
+    }
     badge.textContent = `AI ${pct}%`;
-    el.appendChild(badge);
+  }
+
+  function removeHighlight(el) {
+    el.classList.remove("ai-detector-flagged");
+    el.querySelectorAll(":scope > .ai-detector-badge").forEach((b) => b.remove());
+    if (el.dataset.aiDetectorOwnTitle) {
+      el.removeAttribute("title");
+      delete el.dataset.aiDetectorOwnTitle;
+    }
   }
 
   function hexToRgba(hex, alpha) {
@@ -86,6 +108,7 @@
       (el) => !candidates.some((other) => other !== el && el.contains(other))
     );
 
+    const scoredEls = [];
     for (const el of leafCandidates) {
       el.setAttribute(SCANNED_ATTR, "1");
       if (!isVisible(el)) continue;
@@ -99,9 +122,49 @@
         stats.flagged++;
         applyHighlight(el, result);
       }
+      scoredEls.push({ el, text, result });
     }
 
     reportStats();
+    if (settings.useLocalModel) refineWithModel(scoredEls);
+  }
+
+  // Best-effort second pass: re-score each block with the local ML model
+  // (if the user has enabled it and a model is actually loaded) and correct
+  // the heuristic-only verdict. Runs after the fast synchronous pass above
+  // has already rendered, so it never blocks or slows down the base
+  // heuristic experience — it only refines it, one block at a time.
+  async function refineWithModel(scoredEls) {
+    const client = self.AIDetectorModelClient;
+    if (!client || scoredEls.length === 0) return;
+
+    const status = await client.checkStatus();
+    if (status.status !== "ready") return;
+
+    let statsChanged = false;
+    for (const { el, text, result } of scoredEls) {
+      if (!el.isConnected) continue; // page may have removed it since scanning
+      const modelScore = await client.scoreWithModel(text);
+      if (modelScore === null) continue;
+
+      const blended = client.blend(result.score, modelScore);
+      const blendedResult = Object.assign({}, result, { score: blended });
+      const wasFlagged = el.classList.contains("ai-detector-flagged");
+      const shouldFlag = blended >= threshold;
+
+      if (shouldFlag && !wasFlagged) {
+        applyHighlight(el, blendedResult, true);
+        stats.flagged++;
+        statsChanged = true;
+      } else if (!shouldFlag && wasFlagged) {
+        removeHighlight(el);
+        stats.flagged--;
+        statsChanged = true;
+      } else if (shouldFlag && wasFlagged) {
+        setBadge(el, blendedResult, true);
+      }
+    }
+    if (statsChanged) reportStats();
   }
 
   function scheduleScan(delay) {
@@ -169,8 +232,7 @@
       // Settings changed live: clear previous state and rescan from scratch.
       document.querySelectorAll(`[${SCANNED_ATTR}]`).forEach((el) => {
         el.removeAttribute(SCANNED_ATTR);
-        el.classList.remove("ai-detector-flagged");
-        el.querySelectorAll(".ai-detector-badge").forEach((b) => b.remove());
+        removeHighlight(el);
         if (el.dataset.aiDetectorRepositioned) {
           el.style.position = "";
           delete el.dataset.aiDetectorRepositioned;

@@ -23,7 +23,8 @@
   },
   "permissions": [
     "storage",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "offscreen"
   ],
   "host_permissions": [
     "http://*/*",
@@ -34,7 +35,7 @@
     {
       "matches": ["http://*/*", "https://*/*"],
       "exclude_matches": ["*://*/*.pdf"],
-      "js": ["shared/constants.js", "shared/ai-detector.js", "content/content-script.js"],
+      "js": ["shared/constants.js", "shared/ai-detector.js", "shared/model-client.js", "content/content-script.js"],
       "css": ["content/content-style.css"],
       "run_at": "document_idle",
       "all_frames": false
@@ -47,6 +48,6 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval' 'sha256-QNXCFrnjFbp6SqyIzPF/IPcbmf0L07jMktGMAiKi/60='; object-src 'self'"
   }
 }

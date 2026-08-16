@@ -35,6 +35,20 @@ body {
 h1 { font-size: 18px; margin: 0 0 2px; }
 h2 { font-size: 14px; margin: 0 0 10px; }
 
+.badge-advanced {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-dim);
+  background: #2c2b3a;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 6px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
 .muted { color: var(--text-dim); font-size: 12.5px; margin: 0 0 12px; }
 .muted code {
   background: #2c2b3a;

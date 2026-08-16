@@ -24,6 +24,9 @@
     excludeList: document.getElementById("exclude-list"),
     resetBtn: document.getElementById("reset-btn"),
     toast: document.getElementById("toast"),
+    modelStatus: document.getElementById("model-status"),
+    modelStatusDetail: document.getElementById("model-status-detail"),
+    useLocalModel: document.getElementById("use-local-model"),
   };
 
   let settings = null;
@@ -128,8 +131,37 @@
     els.watermarkFont.value = settings.watermarkFontSize;
     els.watermarkFontValue.textContent = settings.watermarkFontSize;
     els.watermarkStamp.checked = !!settings.watermarkShowStamp;
+    els.useLocalModel.checked = !!settings.useLocalModel;
     renderExcludeList();
     drawPreview();
+  }
+
+  const MODEL_STATUS_LABELS = {
+    idle: "Not loaded yet",
+    loading: "Loading…",
+    ready: "Ready",
+    unavailable: "Not installed",
+    error: "Error",
+  };
+
+  async function refreshModelStatus() {
+    const client = self.AIDetectorModelClient;
+    if (!client) {
+      els.modelStatus.textContent = "Unavailable";
+      return;
+    }
+    els.modelStatus.textContent = "Checking…";
+    const res = await client.checkStatus(true);
+    els.modelStatus.textContent = MODEL_STATUS_LABELS[res.status] || res.status;
+    if (res.status === "unavailable" || res.status === "error") {
+      els.modelStatusDetail.textContent =
+        "No model found in model/weights/detector/ — see model/README.md to add one. The heuristic keeps working either way.";
+    } else if (res.status === "ready") {
+      els.modelStatusDetail.textContent =
+        "Scores are blended with the heuristic and shown as “local model” in tooltips.";
+    } else {
+      els.modelStatusDetail.textContent = "";
+    }
   }
 
   function bind() {
@@ -139,6 +171,10 @@
     els.watermarkEnabled.addEventListener("change", () =>
       persist({ watermarkPdfEnabled: els.watermarkEnabled.checked })
     );
+    els.useLocalModel.addEventListener("change", () => {
+      persist({ useLocalModel: els.useLocalModel.checked });
+      refreshModelStatus();
+    });
 
     els.sensitivity.addEventListener("input", () => {
       els.sensitivityValue.textContent = els.sensitivity.value;
@@ -228,6 +264,7 @@
     settings = await loadSettings();
     populate();
     bind();
+    refreshModelStatus();
   }
 
   init();

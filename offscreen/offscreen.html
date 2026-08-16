@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>AI Detector — model worker</title>
+</head>
+<body>
+  <!--
+    This page is never shown to the user. It exists only because MV3
+    service workers have no DOM/window, and the ONNX Runtime Web /
+    transformers.js WASM backend needs one. The background service worker
+    creates this via chrome.offscreen.createDocument() and talks to it
+    with chrome.runtime.sendMessage.
+  -->
+  <!--
+    transformers.web.min.js has a static `import ... from "onnxruntime-web/webgpu"`
+    that only exists to support the (unused here) WebGPU backend. Browsers
+    can't resolve bare specifiers without an import map, and without one the
+    whole module graph fails to link - so offscreen.js's top-level code
+    (including its message listener) would never run.
+
+    This has to be inline (an external importmap via <script src> is not
+    fetched by this Chrome version) and MV3's CSP forbids 'unsafe-inline',
+    so its exact byte content is allow-listed by SHA-256 hash in
+    manifest.json instead. If you edit this tag, recompute the hash:
+    printf '%s' '<the JSON content>' | openssl dgst -sha256 -binary | openssl base64 -A
+  --><script type="importmap">{"imports":{"onnxruntime-web/webgpu":"../lib/transformers/ort.webgpu.min.mjs"}}</script>
+  <script type="module" src="offscreen.js"></script>
+</body>
+</html>
