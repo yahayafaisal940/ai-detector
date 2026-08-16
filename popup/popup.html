@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>AI Text Highlighter & PDF Watermark</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <img src="../icons/icon48.png" alt="" class="logo" />
+    <div>
+      <div class="title">AI Text Highlighter</div>
+      <div class="subtitle">&amp; PDF Watermark</div>
+    </div>
+  </header>
+
+  <section class="section">
+    <label class="row toggle-row">
+      <span>
+        <span class="row-label">Highlight AI text</span>
+        <span class="row-hint" id="page-hint">On all web pages</span>
+      </span>
+      <input type="checkbox" id="toggle-highlight" />
+    </label>
+
+    <label class="row toggle-row">
+      <span>
+        <span class="row-label">Watermark PDFs</span>
+        <span class="row-hint">Applies when you open a PDF in this browser</span>
+      </span>
+      <input type="checkbox" id="toggle-watermark" />
+    </label>
+  </section>
+
+  <section class="section">
+    <div class="row">
+      <span class="row-label">Sensitivity</span>
+      <span class="sensitivity-value" id="sensitivity-value">Balanced</span>
+    </div>
+    <input type="range" id="sensitivity" min="0" max="100" step="1" class="slider" />
+    <div class="slider-scale">
+      <span>Fewer flags</span>
+      <span>More flags</span>
+    </div>
+  </section>
+
+  <section class="section stats-section" id="stats-section" hidden>
+    <div class="stats-row">
+      <div class="stats-number" id="stats-flagged">0</div>
+      <div class="stats-text">
+        of <span id="stats-total">0</span> text blocks on this page look likely AI-written
+      </div>
+    </div>
+    <button class="btn btn-secondary" id="rescan-btn">Rescan this page</button>
+  </section>
+
+  <section class="section">
+    <button class="btn btn-secondary" id="exclude-btn"></button>
+  </section>
+
+  <footer class="footer">
+    <button class="link-btn" id="options-btn">More settings</button>
+    <span class="disclaimer">Heuristic estimate — not proof of AI authorship.</span>
+  </footer>
+
+  <script src="../shared/constants.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

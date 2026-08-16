@@ -1,0 +1,1 @@
+pdfjs-dist 5.4.624 (build: pdf.min.mjs / pdf.worker.min.mjs), plus cmaps + standard_fonts for accurate text extraction & rendering. Pinned below the 6.x line because 6.2.108 depends on Map.prototype.getOrInsertComputed, a JS proposal not yet shipped in stable Chrome (confirmed missing even in Chromium 141).

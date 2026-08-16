@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>AI Text Highlighter & PDF Watermark — Settings</title>
+<link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <img src="../icons/icon48.png" alt="" class="logo" />
+      <div>
+        <h1>AI Text Highlighter &amp; PDF Watermark</h1>
+        <p class="muted">Settings apply everywhere — web pages and the built-in PDF viewer.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>General</h2>
+      <label class="row toggle-row">
+        <span class="row-label">Highlight likely AI-written text on web pages</span>
+        <input type="checkbox" id="highlight-enabled" />
+      </label>
+      <label class="row toggle-row">
+        <span class="row-label">Watermark PDFs opened in the browser</span>
+        <input type="checkbox" id="watermark-enabled" />
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Detection sensitivity</h2>
+      <p class="muted">
+        This is a heuristic estimate based on common patterns in AI-generated writing
+        (stock phrasing, uniform sentence rhythm, hedging, etc.) — not a trained model,
+        and not proof of authorship. Tune how eager it is to flag text.
+      </p>
+      <div class="row">
+        <span class="row-label">Sensitivity</span>
+        <span class="value-pill" id="sensitivity-value">55</span>
+      </div>
+      <input type="range" id="sensitivity" min="0" max="100" step="1" class="slider" />
+      <div class="slider-scale"><span>Fewer flags</span><span>More flags</span></div>
+
+      <div class="row" style="margin-top:16px">
+        <span class="row-label">Ignore text shorter than</span>
+        <span class="value-pill"><span id="min-words-value">12</span> words</span>
+      </div>
+      <input type="range" id="min-words" min="4" max="40" step="1" class="slider" />
+    </section>
+
+    <section class="card">
+      <h2>Highlight appearance</h2>
+      <div class="row">
+        <span class="row-label">Highlight color</span>
+        <input type="color" id="highlight-color" class="color-input" />
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>PDF watermark</h2>
+      <div class="field">
+        <label class="field-label" for="watermark-text">Watermark text</label>
+        <input type="text" id="watermark-text" maxlength="80" class="text-input" />
+      </div>
+
+      <div class="row">
+        <span class="row-label">Watermark color</span>
+        <input type="color" id="watermark-color" class="color-input" />
+      </div>
+
+      <div class="row">
+        <span class="row-label">Opacity</span>
+        <span class="value-pill"><span id="watermark-opacity-value">12</span>%</span>
+      </div>
+      <input type="range" id="watermark-opacity" min="3" max="60" step="1" class="slider" />
+
+      <div class="row" style="margin-top:16px">
+        <span class="row-label">Font size</span>
+        <span class="value-pill"><span id="watermark-font-value">26</span>px</span>
+      </div>
+      <input type="range" id="watermark-font" min="12" max="60" step="1" class="slider" />
+
+      <label class="row toggle-row" style="margin-top:16px">
+        <span class="row-label">Show small "scanned by" stamp in the corner</span>
+        <input type="checkbox" id="watermark-stamp" />
+      </label>
+
+      <div class="preview-wrap">
+        <canvas id="watermark-preview" width="520" height="140"></canvas>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Never scan these sites</h2>
+      <p class="muted">Add a hostname (e.g. <code>mail.google.com</code>) to skip AI-text highlighting there entirely.</p>
+      <div class="exclude-add">
+        <input type="text" id="exclude-input" placeholder="example.com" class="text-input" />
+        <button class="btn btn-primary" id="exclude-add-btn">Add</button>
+      </div>
+      <ul class="exclude-list" id="exclude-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>About</h2>
+      <p class="muted">
+        Text highlighting runs a local heuristic scorer against Wikipedia's documented
+        "Signs of AI writing" patterns plus sentence-rhythm analysis — no text ever
+        leaves your browser. The PDF viewer is built on
+        <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">Mozilla's pdf.js</a>.
+      </p>
+      <button class="btn btn-secondary" id="reset-btn">Reset all settings to defaults</button>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Saved</div>
+
+  <script src="../shared/constants.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

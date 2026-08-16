@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PDF Viewer</title>
+<link rel="icon" href="../icons/icon48.png" />
+<link rel="stylesheet" href="viewer.css" />
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-group toolbar-title">
+      <img class="toolbar-logo" src="../icons/icon48.png" alt="" />
+      <span id="doc-title" class="doc-title">Loading…</span>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="prev-page" class="tb-btn" title="Previous page">&#8593;</button>
+      <input id="page-input" class="page-input" type="number" min="1" value="1" />
+      <span class="page-of">/ <span id="page-count">–</span></span>
+      <button id="next-page" class="tb-btn" title="Next page">&#8595;</button>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="zoom-out" class="tb-btn" title="Zoom out">&minus;</button>
+      <span id="zoom-level" class="zoom-level">100%</span>
+      <button id="zoom-in" class="tb-btn" title="Zoom in">&#43;</button>
+    </div>
+
+    <div class="toolbar-group toolbar-toggles">
+      <label class="tb-toggle" title="Highlight text that looks AI-written">
+        <input id="toggle-highlight" type="checkbox" />
+        <span>Highlight AI text</span>
+      </label>
+      <label class="tb-toggle" title="Overlay a watermark on the page">
+        <input id="toggle-watermark" type="checkbox" />
+        <span>Watermark</span>
+      </label>
+    </div>
+
+    <div class="toolbar-group toolbar-end">
+      <span id="doc-stats" class="doc-stats"></span>
+      <a id="download-link" class="tb-btn tb-btn-primary" download title="Download original PDF">Download</a>
+    </div>
+  </div>
+
+  <div id="viewer-container" class="viewer-container">
+    <div id="status-panel" class="status-panel">
+      <div class="spinner"></div>
+      <div id="status-text">Loading PDF…</div>
+    </div>
+    <div id="pages-root" class="pages-root" hidden></div>
+  </div>
+
+  <script src="../shared/constants.js"></script>
+  <script src="../shared/ai-detector.js"></script>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>
