@@ -34,7 +34,25 @@ const state = {
   wrappers: [],
   currentPage: 1,
   stats: { totalParagraphs: 0, flaggedParagraphs: 0 },
+  docParaWordCounts: [],
 };
+
+// Bulk AI-generated multi-paragraph documents (the "108 paragraphs" case)
+// often have suspiciously uniform paragraph lengths — human writers vary a
+// lot more, mixing short and long paragraphs. This is independent of any
+// specific wording, so it helps on well-written AI text that doesn't lean
+// on stock phrasing. Returns a small additive score bonus (0-0.18),
+// computed across all paragraphs scored so far in the document.
+function documentUniformityBonus(counts) {
+  if (counts.length < 6) return 0;
+  const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
+  if (mean === 0) return 0;
+  const variance = counts.reduce((a, b) => a + (b - mean) ** 2, 0) / counts.length;
+  const cov = Math.sqrt(variance) / mean;
+  const raw = Math.max(0, Math.min(1, (0.45 - cov) / 0.3));
+  const confidence = Math.min(1, (counts.length - 6) / 20 + 0.5);
+  return raw * 0.18 * confidence;
+}
 
 function extractFileUrl() {
   const href = location.href;
@@ -290,13 +308,30 @@ function highlightTextLayer(textLayerDiv, wrapper) {
   const avgLineHeight =
     lines.reduce((sum, l) => sum + (l.bottom - l.top), 0) / Math.max(1, lines.length);
 
-  // Group consecutive lines into paragraphs based on vertical gap.
+  // Group consecutive lines into paragraphs based on vertical gap. Rather
+  // than a fixed fraction of glyph height (fragile: real documents vary a
+  // lot in leading/space-after, and glyph bounding-box height itself
+  // varies with ascenders/descenders), use the page's own gap distribution:
+  // the median line-to-line gap is "normal" spacing for this document, and
+  // a paragraph break is a gap that clearly exceeds it.
+  const gaps = [];
+  for (let i = 1; i < lines.length; i++) {
+    gaps.push(lines[i].top - lines[i - 1].bottom);
+  }
+  let breakThreshold = avgLineHeight * 0.9;
+  if (gaps.length >= 4) {
+    const sorted = [...gaps].sort((a, b) => a - b);
+    const medianGap = sorted[Math.floor(sorted.length / 2)];
+    breakThreshold = Math.max(medianGap + avgLineHeight * 0.35, avgLineHeight * 0.55);
+  }
+
   const paragraphs = [];
   let current = null;
-  for (const line of lines) {
-    const gap = current ? line.top - current.bottom : 0;
-    if (!current || gap > avgLineHeight * 0.9) {
-      current = { top: line.top, bottom: line.bottom, lines: [line] };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const gap = i === 0 ? 0 : gaps[i - 1];
+    if (!current || gap > breakThreshold) {
+      current = { top: line.top, bottom: line.bottom, left: line.left, lines: [line] };
       paragraphs.push(current);
     } else {
       current.lines.push(line);
@@ -304,18 +339,26 @@ function highlightTextLayer(textLayerDiv, wrapper) {
     }
   }
 
-  let pageFlagged = 0;
-
+  // Pass 1: score every paragraph and collect word counts so the
+  // document-uniformity bonus below reflects the whole page (and, as more
+  // pages render, the whole document so far) before any highlighting happens.
+  const scored = [];
   for (const para of paragraphs) {
     const text = para.lines.map((l) => l.items.map((i) => i.text).join(" ")).join(" ").replace(/\s+/g, " ").trim();
     const result = analyzeText(text);
     if (result.words < state.settings.minWords) continue;
+    scored.push({ para, result });
+    state.docParaWordCounts.push(result.words);
+  }
 
+  const uniformityBonus = documentUniformityBonus(state.docParaWordCounts);
+
+  for (const { para, result } of scored) {
     state.stats.totalParagraphs++;
-    if (result.score < state.threshold) continue;
+    const finalScore = Math.min(1, result.score + uniformityBonus);
+    if (finalScore < state.threshold) continue;
 
     state.stats.flaggedParagraphs++;
-    pageFlagged++;
 
     const bg = hexToRgba(state.settings.highlightColor, 0.32);
     for (const line of para.lines) {
@@ -325,10 +368,12 @@ function highlightTextLayer(textLayerDiv, wrapper) {
       }
     }
 
-    const pct = Math.round(result.score * 100);
+    const pct = Math.round(finalScore * 100);
     const reasonText = result.reasons.map((r) => r.label).join(", ");
+    const uniformityNote = uniformityBonus > 0.02 ? "Document paragraph-length consistency" : "";
+    const allReasons = [reasonText, uniformityNote].filter(Boolean).join(", ");
     const firstItem = para.lines[0].items[0];
-    firstItem.span.title = `Likely AI-written (heuristic estimate, ${pct}%)` + (reasonText ? `\nSignals: ${reasonText}` : "");
+    firstItem.span.title = `Likely AI-written (heuristic estimate, ${pct}%)` + (allReasons ? `\nSignals: ${allReasons}` : "");
 
     const badge = document.createElement("div");
     badge.className = "pdf-page-badge";
@@ -387,6 +432,7 @@ function updateStatsDisplay() {
 async function rerenderAll() {
   state.rendered.clear();
   state.stats = { totalParagraphs: 0, flaggedParagraphs: 0 };
+  state.docParaWordCounts = [];
   updateStatsDisplay();
 
   const containerRect = els.container.getBoundingClientRect();

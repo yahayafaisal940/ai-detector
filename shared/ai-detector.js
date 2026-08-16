@@ -299,21 +299,23 @@
   // uniform sentence lengths, which correlates with LLM output; human
   // writing tends to mix short and long sentences ("burstiness").
   function burstinessContribution(sentences) {
-    // Sentence-length variance is noisy on small samples (3 same-length
-    // factual sentences prove nothing), so require enough sentences before
-    // trusting it, and scale confidence up gradually with sample size.
-    if (sentences.length < 5) return { contribution: 0, cov: null };
+    // Sentence-length variance is noisy on tiny samples, so require a
+    // minimum and scale confidence up gradually with sample size. This is
+    // a vocabulary-independent signal (unlike the phrase-bank categories
+    // above), so it matters most on well-written AI text that doesn't lean
+    // on stock phrasing.
+    if (sentences.length < 3) return { contribution: 0, cov: null };
     const lens = sentences.map(wordCount).filter((n) => n > 0);
-    if (lens.length < 5) return { contribution: 0, cov: null };
+    if (lens.length < 3) return { contribution: 0, cov: null };
     const mean = lens.reduce((a, b) => a + b, 0) / lens.length;
     if (mean === 0) return { contribution: 0, cov: null };
     const variance = lens.reduce((a, b) => a + (b - mean) ** 2, 0) / lens.length;
     const stdev = Math.sqrt(variance);
     const cov = stdev / mean;
-    const confidence = Math.min(1, (lens.length - 5) / 10 + 0.5);
+    const confidence = Math.min(1, (lens.length - 3) / 8 + 0.4);
     // Human prose commonly sits ~0.5+ CoV; below ~0.3 reads as unusually
     // uniform. Scale linearly between 0.55 (no contribution) and 0.15 (max).
-    const contribution = Math.max(0, Math.min(1, (0.55 - cov) / 0.4)) * 1.8 * confidence;
+    const contribution = Math.max(0, Math.min(1, (0.55 - cov) / 0.4)) * 2.2 * confidence;
     return { contribution, cov };
   }
 
